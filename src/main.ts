@@ -7,7 +7,7 @@ import doneIcon from './icons/done.svg';
 import copyIcon from './icons/copy.svg';
 import uiHtml from './ui.html?raw';
 
-import { GM_registerMenuCommand } from '$';
+import { GM_registerMenuCommand, GM_setClipboard } from '$';
 
 import { JMFetchAlbumInfo } from './api';
 import {
@@ -20,8 +20,9 @@ import {
 import type { JMAlbum } from './api';
 
 const openConfigDialog = () => {
-  window.getSelection()?.empty();
-  if (popupWindow.checkVisibility()) {
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  if (popupWindow.style.display !== 'none') {
     popupWindow.style.display = 'none';
   }
   _openConfigDialog();
@@ -56,7 +57,7 @@ setSVGWithColor(numberIcon, loadingIcon, 'black');
 const populateDetails = (album: JMAlbum) => {
   detailsContainer.innerHTML = '';
 
-  const createDetailRow = (field: string, value: string | string[], isHtml = false) => {
+  const createDetailRow = (field: string, value: string | string[]) => {
     const isValueArray = Array.isArray(value);
     if (!value || (isValueArray && value.length === 0)) return;
 
@@ -70,11 +71,7 @@ const populateDetails = (album: JMAlbum) => {
 
     const valueSpan = document.createElement('span');
     valueSpan.className = 'jm-detail-value';
-    if (isHtml) {
-      valueSpan.innerHTML = isValueArray ? value.join(', ') : value;
-    } else {
-      valueSpan.textContent = isValueArray ? value.join(', ') : value;
-    }
+    valueSpan.textContent = isValueArray ? value.join(', ') : value;
     if (isValueArray) {
       valueSpan.classList.add('jm-tags-container');
       valueSpan.innerHTML = '';
@@ -124,22 +121,22 @@ const toggleLoading = async (
   if (status === 'fail') {
     numberIconUrl = failIcon;
     numberTextColor = 'red';
-    titleText.innerHTML = titleText.title =
+    titleText.textContent = titleText.title =
       typeof albumOrMessage === 'string' ? albumOrMessage : '获取信息失败';
   } else if (status === 'done' && albumOrMessage && typeof albumOrMessage !== 'string') {
     const album = albumOrMessage as JMAlbum;
     numberIconUrl = successIcon;
     numberTextColor = 'green';
     titleTextColor = null;
-    titleText.innerHTML = titleText.title = album.name;
+    titleText.textContent = titleText.title = album.name;
     populateDetails(album);
   } else if (status === 'warning') {
     numberIconUrl = warningIcon;
     numberTextColor = 'orange';
-    titleText.innerHTML = titleText.title =
+    titleText.textContent = titleText.title =
       typeof albumOrMessage === 'string' ? albumOrMessage : '发生错误';
   } else if (status === 'loading') {
-    titleText.innerHTML = titleText.title = '加载中...';
+    titleText.textContent = titleText.title = '加载中...';
   }
 
   setSVGWithColor(numberIcon, numberIconUrl, numberTextColor);
@@ -153,6 +150,8 @@ const toggleLoading = async (
 
   if (link) {
     titleText.href = link;
+  } else {
+    titleText.removeAttribute('href');
   }
 };
 
@@ -165,8 +164,14 @@ const disableCopyBtn = (status: boolean) => {
 };
 disableCopyBtn(true);
 
-const copyToClipboard = () => {
-  navigator.clipboard.writeText(titleText.innerText);
+const copyToClipboard = async () => {
+  const textToCopy = titleText.innerText;
+  try {
+    GM_setClipboard(textToCopy, 'text');
+  } catch {
+    await navigator.clipboard?.writeText(textToCopy);
+  }
+
   copyBtn.style.pointerEvents = 'none';
   copyBtnIcon.classList.toggle('jm-copy-icon-hide');
   setTimeout(() => {
@@ -193,10 +198,12 @@ const showPopup = (event: MouseEvent | KeyboardEvent) => {
   if (!isConfigDialogOpen && selectedText && selectedText.toString().trim() !== '') {
     const number = parseInt(selectedText.toString().replace(/\D/g, ''));
     if (popupWindow.style.display !== 'grid' && !Number.isNaN(number)) {
+      if (selectedText.rangeCount === 0) return;
+
       const range = selectedText.getRangeAt(0);
       const activeEl = document.activeElement as HTMLElement;
       const rect =
-        activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT'
+        activeEl?.tagName === 'TEXTAREA' || activeEl?.tagName === 'INPUT'
           ? activeEl.getBoundingClientRect()
           : range.getBoundingClientRect();
       const scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
@@ -206,15 +213,14 @@ const showPopup = (event: MouseEvent | KeyboardEvent) => {
 
       popupWindow.style.left = `${left}px`;
       popupWindow.style.top = `${top}px`;
-      numberText.innerHTML = number.toString();
+      numberText.textContent = number.toString();
       numberText.style.color = '';
       popupWindow.style.display = 'grid';
 
       // nbnhhsh 兼容
-      const nbnhhsh = document.getElementsByClassName(
-        'nbnhhsh-box nbnhhsh-box-pop',
-      )[0] as HTMLElement;
-      const originalNbnhhshTop = parseInt(nbnhhsh.style.top);
+      const nbnhhsh = document.getElementsByClassName('nbnhhsh-box nbnhhsh-box-pop')[0] as
+        HTMLElement | undefined;
+      const originalNbnhhshTop = nbnhhsh ? parseInt(nbnhhsh.style.top) : NaN;
       const nbnhhshAdjust = () => {
         if (nbnhhsh) {
           const popupHeight = popupWindow.offsetHeight;
