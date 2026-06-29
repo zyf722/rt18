@@ -61,13 +61,29 @@
   margin-right: 10px;
 }
 
+/* Default color will be inherited, can be overridden */
+.rt18-source-text.success {
+  color: green;
+  font-weight: bold;
+}
+
+.rt18-source-text.failure {
+  color: red;
+  font-weight: bold;
+}
+
 .rt18-source-controls {
   display: flex;
   align-items: center;
 }
 
-.rt18-source-button {
-  margin-left: 5px;
+.rt18-source-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.rt18-config-button {
   padding: 4px 8px;
   font-size: 0.9em;
   cursor: pointer;
@@ -79,10 +95,20 @@
   justify-content: center;
   min-width: 20px;
   text-align: center;
+  color: inherit;
 }
 
-.rt18-source-button:hover {
+.rt18-config-button:hover:not(:disabled) {
   background-color: #e0e0e0;
+}
+
+.rt18-config-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.rt18-source-button {
+  margin-left: 5px;
 }
 
 .rt18-source-button-delete {

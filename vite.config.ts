@@ -21,6 +21,7 @@ export default defineConfig({
           '*://*.bilibili.com/',
           '*://*.bilibili.com/*',
         ],
+        connect: ['*'],
       },
       build: {
         externalGlobals: {

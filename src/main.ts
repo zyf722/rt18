@@ -15,6 +15,7 @@ import {
   resetConfig,
   config,
   isConfigDialogOpen,
+  resolveApiSources,
 } from './config';
 
 import type { JMAlbum } from './api';
@@ -30,6 +31,7 @@ const openConfigDialog = () => {
 
 GM_registerMenuCommand('⚙ 打开配置菜单', openConfigDialog);
 GM_registerMenuCommand('⚠ 重置配置', resetConfig);
+void resolveApiSources();
 
 // UI
 const setSVGWithColor = (wrapper: HTMLDivElement, svgUrl: string, color: string) => {
@@ -189,7 +191,7 @@ const copyToClipboard = async () => {
 };
 copyBtn.addEventListener('click', copyToClipboard);
 
-const showPopup = (event: MouseEvent | KeyboardEvent) => {
+const showPopup = async (event: MouseEvent | KeyboardEvent) => {
   const selectedText = window.getSelection();
   if (!event.target || !(event.target as HTMLElement).closest('#jm-popup')) {
     popupWindow.style.display = 'none';
@@ -236,7 +238,10 @@ const showPopup = (event: MouseEvent | KeyboardEvent) => {
         }
       };
 
-      const configuredSources = config.sources;
+      toggleLoading('loading');
+      nbnhhshAdjust();
+
+      const configuredSources = await resolveApiSources();
       if (!configuredSources || configuredSources.length === 0) {
         toggleLoading('warning', '无可用线路，请先配置');
         disableCopyBtn(true);
@@ -245,8 +250,6 @@ const showPopup = (event: MouseEvent | KeyboardEvent) => {
       }
 
       let sourceIndex = 0;
-      toggleLoading('loading');
-      nbnhhshAdjust();
 
       const tryNextSource = () => {
         if (sourceIndex >= configuredSources.length) {
@@ -257,16 +260,21 @@ const showPopup = (event: MouseEvent | KeyboardEvent) => {
         }
 
         const currentSite = configuredSources[sourceIndex];
-        JMFetchAlbumInfo(currentSite, number, (albumData) => {
-          if (!albumData || albumData.id === 0 || !albumData.name) {
-            sourceIndex++;
-            tryNextSource();
-            return;
-          }
-          toggleLoading('done', albumData, `${config.jmWebsiteUrl}/album/${albumData.id}`);
-          disableCopyBtn(false);
-          nbnhhshAdjust();
-        });
+        JMFetchAlbumInfo(
+          currentSite,
+          number,
+          (albumData) => {
+            if (!albumData || albumData.id === 0 || !albumData.name) {
+              sourceIndex++;
+              tryNextSource();
+              return;
+            }
+            toggleLoading('done', albumData, `${config.jmWebsiteUrl}/album/${albumData.id}`);
+            disableCopyBtn(false);
+            nbnhhshAdjust();
+          },
+          { timeout: config.timeout },
+        );
       };
       tryNextSource();
     }
@@ -275,7 +283,7 @@ const showPopup = (event: MouseEvent | KeyboardEvent) => {
 
 const _showPopup = (event: MouseEvent | KeyboardEvent) => {
   setTimeout(() => {
-    showPopup(event);
+    void showPopup(event);
   }, 1);
 };
 
