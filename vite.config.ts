@@ -9,7 +9,7 @@ export default defineConfig({
         name: '18Comic 之路',
         description: 'JM / 18Comic 车牌号划词查询工具',
         license: 'MIT',
-        version: '1.0',
+        version: '1.1',
         author: 'zyf722',
         icon: 'https://www.google.com/s2/favicons?sz=64&domain=18comic.vip',
         namespace: 'https://github.com/zyf722',
