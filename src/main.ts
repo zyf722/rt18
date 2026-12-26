@@ -12,6 +12,7 @@ import { RequestError, type JMAlbum } from './api.ts';
 import { openConfigDialog } from './config.ts';
 import { loadConfig, normalizeConfig, saveConfig } from './settings.ts';
 import { Routes } from './routes.ts';
+import { placePopup, selectedId, watchTranslations, type SelectionAnchor } from './selection.ts';
 
 const config = loadConfig();
 const routes = new Routes();
@@ -23,167 +24,34 @@ root.innerHTML = uiHtml;
 root.append(style);
 document.documentElement.append(host);
 
-// UI
-const setSVGWithColor = (wrapper: HTMLDivElement, svgUrl: string, color: string) => {
-  wrapper.style.backgroundColor = color;
-  wrapper.style.mask = `url("${svgUrl}") no-repeat center`;
-  wrapper.style.webkitMask = `url("${svgUrl}") no-repeat center`; // For compatibility
-};
+const popup = root.getElementById('jm-popup')!;
+const number = root.getElementById('jm-number')!;
+const icon = root.getElementById('jm-number-icon')!;
+const title = root.getElementById('jm-title-text') as HTMLAnchorElement;
+const details = root.getElementById('jm-details-container')!;
+const copy = root.getElementById('jm-copy') as HTMLButtonElement;
+const copyImage = root.getElementById('jm-copy-icon')!;
+const retry = root.getElementById('jm-retry')!;
 
-const popupWindow = root.getElementById('jm-popup') as HTMLDivElement;
-const numberIcon = root.getElementById('jm-number-icon') as HTMLDivElement;
-const numberText = root.getElementById('jm-number') as HTMLDivElement;
-const titleText = root.getElementById('jm-title-text') as HTMLAnchorElement;
-const titleLoadingText = root.getElementById('jm-title-loading') as HTMLDivElement;
-const copyBtn = root.getElementById('jm-copy') as HTMLButtonElement;
-const copyBtnIcon = root.getElementById('jm-copy-icon') as HTMLDivElement;
-
-const detailsContainer = root.getElementById('jm-details-container') as HTMLDivElement;
-
-setSVGWithColor(numberIcon, loadingIcon, 'black');
-
-const populateDetails = (album: JMAlbum) => {
-  detailsContainer.innerHTML = '';
-
-  const createDetailRow = (field: string, value: string | string[]) => {
-    const isValueArray = Array.isArray(value);
-    if (!value || (isValueArray && value.length === 0)) return;
-
-    const row = document.createElement('div');
-    row.className = 'jm-detail-row';
-
-    const labelSpan = document.createElement('span');
-    labelSpan.className = 'jm-detail-label';
-    labelSpan.textContent = `${field}:`;
-    row.appendChild(labelSpan);
-
-    const valueSpan = document.createElement('span');
-    valueSpan.className = 'jm-detail-value';
-    valueSpan.textContent = isValueArray ? value.join(', ') : value;
-    if (isValueArray) {
-      valueSpan.classList.add('jm-tags-container');
-      valueSpan.innerHTML = '';
-      value.forEach((tag) => {
-        const tagSpan = document.createElement('span');
-        tagSpan.className = 'jm-tag-item';
-        tagSpan.textContent = tag;
-        valueSpan.appendChild(tagSpan);
-      });
+const cache = new Map<string, { album: JMAlbum; expires: number }>();
+let current:
+  | {
+      id: string;
+      anchor: SelectionAnchor;
+      controller: AbortController;
+      translationRect: ReturnType<typeof watchTranslations>;
     }
-    row.appendChild(valueSpan);
-    detailsContainer.appendChild(row);
-  };
-
-  if (config.layout === 'details') {
-    createDetailRow('作者', album.author);
-    createDetailRow('标签', album.tags);
-    createDetailRow('系列', album.works);
-    createDetailRow('角色', album.actors);
-    createDetailRow(
-      '统计',
-      `浏览: ${album.total_views || 0} / 喜欢: ${album.likes || 0} / 评论: ${
-        album.comment_total || 0
-      }`,
-    );
-    if (album.addtime) {
-      const date = new Date(parseInt(album.addtime) * 1000);
-      createDetailRow('上传于', date.toLocaleString());
-    }
-    detailsContainer.style.display = 'grid';
-  } else {
-    detailsContainer.style.display = 'none';
-  }
-};
-
-const toggleLoading = async (
-  status: 'loading' | 'fail' | 'done' | 'warning',
-  albumOrMessage?: JMAlbum | string | null,
-  link?: string,
-) => {
-  let numberIconUrl = loadingIcon;
-  let numberTextColor = 'black';
-  let titleTextColor: string | null = 'gray';
-
-  detailsContainer.style.display = 'none';
-
-  if (status === 'fail') {
-    numberIconUrl = failIcon;
-    numberTextColor = 'red';
-    titleText.textContent = titleText.title =
-      typeof albumOrMessage === 'string' ? albumOrMessage : '获取信息失败';
-  } else if (status === 'done' && albumOrMessage && typeof albumOrMessage !== 'string') {
-    const album = albumOrMessage as JMAlbum;
-    numberIconUrl = successIcon;
-    numberTextColor = 'green';
-    titleTextColor = null;
-    titleText.textContent = titleText.title = album.name;
-    populateDetails(album);
-  } else if (status === 'warning') {
-    numberIconUrl = warningIcon;
-    numberTextColor = 'orange';
-    titleText.textContent = titleText.title =
-      typeof albumOrMessage === 'string' ? albumOrMessage : '发生错误';
-  } else if (status === 'loading') {
-    titleText.textContent = titleText.title = '加载中...';
-  }
-
-  setSVGWithColor(numberIcon, numberIconUrl, numberTextColor);
-  numberText.style.color = numberTextColor;
-
-  const isLoading = status === 'loading';
-  titleLoadingText.style.display = isLoading ? 'inline' : 'none';
-
-  titleText.style.display = !isLoading ? 'inline' : 'none';
-  titleText.style.color = titleTextColor || '';
-
-  if (link) {
-    titleText.href = link;
-  } else {
-    titleText.removeAttribute('href');
-  }
-};
-
-setSVGWithColor(copyBtnIcon, copyIcon, 'dodgerblue');
-
-const disableCopyBtn = (status: boolean) => {
-  copyBtn.disabled = status;
-  copyBtn.style.pointerEvents = status ? 'none' : 'auto';
-  copyBtnIcon.style.backgroundColor = status ? 'gray' : 'dodgerblue';
-};
-disableCopyBtn(true);
-
-const copyToClipboard = async () => {
-  const textToCopy = titleText.innerText;
-  try {
-    GM_setClipboard(textToCopy, 'text');
-  } catch {
-    await navigator.clipboard?.writeText(textToCopy);
-  }
-
-  copyBtn.style.pointerEvents = 'none';
-  copyBtnIcon.classList.toggle('jm-copy-icon-hide');
-  setTimeout(() => {
-    copyBtnIcon.classList.toggle('jm-copy-icon-hide');
-    setSVGWithColor(copyBtnIcon, doneIcon, 'dodgerblue');
-  }, 250);
-  setTimeout(() => {
-    copyBtnIcon.classList.toggle('jm-copy-icon-hide');
-    setTimeout(() => {
-      setSVGWithColor(copyBtnIcon, copyIcon, 'dodgerblue');
-      copyBtnIcon.classList.toggle('jm-copy-icon-hide');
-      copyBtn.style.pointerEvents = 'auto';
-    }, 250);
-  }, 1500);
-};
-copyBtn.addEventListener('click', copyToClipboard);
-
+  | undefined;
 let closeConfig: (() => void) | undefined;
-let request: AbortController | undefined;
+let copyTimer: number;
+let selectionTimer: number;
 
 function hide() {
-  request?.abort();
-  popupWindow.style.display = 'none';
-  disableCopyBtn(true);
+  clearTimeout(selectionTimer);
+  clearTimeout(copyTimer);
+  current?.controller.abort();
+  current = undefined;
+  popup.hidden = true;
 }
 
 function configure() {
@@ -191,6 +59,7 @@ function configure() {
   hide();
   closeConfig = openConfigDialog(root, config, routes, () => {
     closeConfig = undefined;
+    cache.clear();
   });
 }
 
@@ -199,86 +68,212 @@ GM_registerMenuCommand('⚠ 重置配置', () => {
   if (!confirm('重置当前站点的配置并清空自动线路缓存？')) return;
   closeConfig?.();
   hide();
+  cache.clear();
   routes.reset();
   Object.assign(config, normalizeConfig());
   if (!saveConfig(config)) alert('无法保存，重置仅在本页生效。');
 });
 
-const showPopup = async (event: MouseEvent | KeyboardEvent) => {
-  if (closeConfig || event.target === host) return;
-  hide();
-  const selectedText = window.getSelection();
-  if (selectedText && selectedText.toString().trim() !== '') {
-    const number = parseInt(selectedText.toString().replace(/\D/g, ''));
-    if (popupWindow.style.display !== 'grid' && !Number.isNaN(number)) {
-      if (selectedText.rangeCount === 0) return;
+function setIcon(element: HTMLElement, image: string) {
+  const mask = `url("${image}") no-repeat center / contain`;
+  element.style.mask = mask;
+  element.style.webkitMask = mask;
+}
 
-      const range = selectedText.getRangeAt(0);
-      const activeEl = document.activeElement as HTMLElement;
-      const rect =
-        activeEl?.tagName === 'TEXTAREA' || activeEl?.tagName === 'INPUT'
-          ? activeEl.getBoundingClientRect()
-          : range.getBoundingClientRect();
-      const scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
-      let top = Math.floor(scrollTop + rect.top + rect.height);
-      const left = Math.floor(rect.left);
-      if (top === 0 && left === 0 && rect.width === 0 && rect.height === 0) return;
-
-      popupWindow.style.left = `${left}px`;
-      popupWindow.style.top = `${top}px`;
-      numberText.textContent = number.toString();
-      numberText.style.color = '';
-      popupWindow.style.display = 'grid';
-
-      // nbnhhsh 兼容
-      const nbnhhsh = document.getElementsByClassName('nbnhhsh-box nbnhhsh-box-pop')[0] as
-        HTMLElement | undefined;
-      const originalNbnhhshTop = nbnhhsh ? parseInt(nbnhhsh.style.top) : NaN;
-      const nbnhhshAdjust = () => {
-        if (nbnhhsh) {
-          const popupHeight = popupWindow.offsetHeight;
-          const offset = popupHeight > 80 ? popupHeight + 10 : 80;
-
-          if (!isNaN(originalNbnhhshTop)) {
-            nbnhhsh.style.top = `${originalNbnhhshTop + offset}px`;
-          } else {
-            const rectNbnhhsh = nbnhhsh.getBoundingClientRect();
-            const scrollTopNbnhhsh = document.documentElement.scrollTop || document.body.scrollTop;
-            nbnhhsh.style.top = `${scrollTopNbnhhsh + rectNbnhhsh.top + offset}px`;
-          }
-        }
-      };
-
-      toggleLoading('loading');
-      nbnhhshAdjust();
-
-      const controller = new AbortController();
-      request = controller;
-      const { signal } = controller;
-      try {
-        const albumData = await routes.lookup(String(number), config, signal);
-        if (signal.aborted) return;
-        if (albumData) {
-          toggleLoading('done', albumData, `${config.jmWebsiteUrl}/album/${albumData.id}`);
-          disableCopyBtn(false);
-        } else {
-          toggleLoading('warning', '未找到该编号');
-        }
-      } catch (error) {
-        if (signal.aborted) return;
-        const timedOut = error instanceof RequestError && error.kind === 'timeout';
-        toggleLoading('fail', timedOut ? '查询超时' : '线路暂不可用');
-      }
-      nbnhhshAdjust();
+function renderDetails(album: JMAlbum) {
+  const row = (label: string) => {
+    const line = document.createElement('div');
+    line.className = 'jm-detail-row';
+    const key = document.createElement('span');
+    key.className = 'jm-detail-label';
+    key.textContent = label + ':';
+    const item = document.createElement('span');
+    item.className = 'jm-detail-value';
+    line.append(key, item);
+    details.append(line);
+    return item;
+  };
+  const tags = (label: string, values: string[]) => {
+    if (!values.length) return;
+    const item = row(label);
+    item.classList.add('jm-tags-container');
+    for (const value of values) {
+      const entry = document.createElement('span');
+      entry.className = 'jm-tag-item';
+      entry.textContent = value;
+      item.append(entry);
     }
+  };
+  tags('作者', album.author);
+  tags('标签', album.tags);
+  tags('系列', album.works);
+  tags('角色', album.actors);
+
+  row('统计').textContent =
+    `浏览: ${album.total_views || 0} / 喜欢: ${album.likes || 0} / 评论: ${
+      album.comment_total || 0
+    }`;
+  const date = new Date(Number(album.addtime) * 1000);
+  if (date.getTime() > 0) row('上传于').textContent = date.toLocaleString();
+  details.hidden = false;
+}
+
+function setStatus(image: string, type: string, message: string) {
+  setIcon(icon, image);
+  title.textContent = title.title = message;
+  popup.dataset.state = type;
+}
+
+function resetCopy() {
+  delete copy.dataset.feedback;
+  setIcon(copyImage, copyIcon);
+  copy.disabled = false;
+  copy.title = '复制漫画名';
+}
+
+copy.onclick = async () => {
+  const active = current;
+  if (!active || copy.disabled) return;
+  const text = title.textContent!;
+  copy.disabled = true;
+  let success = false;
+  try {
+    try {
+      await GM_setClipboard(text, 'text');
+    } catch {
+      await navigator.clipboard.writeText(text);
+    }
+    success = true;
+  } catch {
+    /* notify the user below */
   }
+  if (active !== current) return;
+  setIcon(copyImage, success ? doneIcon : failIcon);
+  copy.dataset.feedback = success ? 'success' : 'failure';
+  copy.title = success ? '已复制' : '复制失败';
+  copyTimer = window.setTimeout(resetCopy, 1600);
 };
 
-const _showPopup = (event: MouseEvent | KeyboardEvent) => {
-  setTimeout(() => {
-    void showPopup(event);
-  }, 1);
+async function query(id: string, anchor: SelectionAnchor) {
+  hide();
+  const controller = new AbortController();
+  const { signal } = controller;
+  current = { id, anchor, controller, translationRect: watchTranslations(reposition, signal) };
+  number.textContent = id;
+  details.replaceChildren();
+  details.hidden = true;
+  title.href = `${config.jmWebsiteUrl}/album/${id}`;
+  retry.hidden = true;
+  copy.hidden = false;
+  resetCopy();
+  copy.disabled = true;
+  setStatus(loadingIcon, 'loading', '加载中...');
+  popup.hidden = false;
+  positionPopup();
+
+  const cached = cache.get(id);
+  try {
+    const album =
+      cached && cached.expires > Date.now()
+        ? cached.album
+        : await routes.lookup(id, config, signal, (count) => {
+            if (count > 1 && !signal.aborted)
+              title.textContent = title.title = `第 ${count} 次尝试…`;
+          });
+    if (signal.aborted) return;
+    if (album) {
+      if (cached?.album !== album) {
+        cache.set(id, { album, expires: Date.now() + 5 * 60_000 });
+        if (cache.size > 32) cache.delete(cache.keys().next().value!);
+      }
+      setStatus(successIcon, 'done', album.name);
+      copy.disabled = false;
+      if (config.layout === 'details') renderDetails(album);
+    } else {
+      setStatus(warningIcon, 'missing', '未找到该编号');
+    }
+  } catch (error) {
+    if (signal.aborted) return;
+    const timedOut = error instanceof RequestError && error.kind === 'timeout';
+    setStatus(failIcon, 'failed', timedOut ? '查询超时' : '线路暂不可用');
+    retry.hidden = false;
+  }
+  copy.hidden = !retry.hidden;
+  positionPopup();
+}
+
+retry.onclick = () => {
+  if (current) void query(current.id, current.anchor);
 };
 
-document.addEventListener('mouseup', _showPopup);
-document.addEventListener('keyup', _showPopup);
+function handleSelection(event: MouseEvent | KeyboardEvent) {
+  if (closeConfig || event.target === host) return;
+  if (
+    event instanceof KeyboardEvent &&
+    ![
+      'Shift',
+      'ArrowLeft',
+      'ArrowRight',
+      'ArrowUp',
+      'ArrowDown',
+      'Home',
+      'End',
+      'PageUp',
+      'PageDown',
+    ].includes(event.key)
+  )
+    return;
+  if (event instanceof MouseEvent && event.button !== 0) return;
+  clearTimeout(selectionTimer);
+  selectionTimer = window.setTimeout(
+    () => {
+      if (closeConfig) return;
+      const selected = selectedId();
+      if (!selected) return hide();
+      if (current?.id === selected.id) {
+        if (current.anchor.range !== selected.anchor.range) current.anchor = selected.anchor;
+        positionPopup();
+      } else {
+        void query(selected.id, selected.anchor);
+      }
+    },
+    event instanceof KeyboardEvent ? 100 : 10,
+  );
+}
+
+document.addEventListener('mouseup', handleSelection);
+document.addEventListener('keyup', handleSelection);
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') hide();
+});
+window.addEventListener('pagehide', hide);
+
+function positionPopup() {
+  if (!current) return;
+  placePopup(popup, current.anchor, current.translationRect());
+}
+
+let frame = 0;
+function reposition() {
+  if (!current || frame) return;
+  frame = requestAnimationFrame(() => {
+    frame = 0;
+    positionPopup();
+  });
+}
+window.addEventListener('resize', reposition);
+// Document scrolling moves the absolutely positioned popup natively.
+document.addEventListener(
+  'scroll',
+  (event) => {
+    if (
+      current &&
+      event.target instanceof Element &&
+      event.target.contains(current.anchor.range.startContainer)
+    )
+      reposition();
+  },
+  true,
+);
+// Fonts, copy feedback and wrapped titles can change the size after layout.
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(reposition).observe(popup);

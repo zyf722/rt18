@@ -10,6 +10,7 @@ import {
   newerVersion,
   normalizeApiSources,
 } from '../src/api.ts';
+import { extractId } from '../src/selection.ts';
 import { normalizeConfig, normalizeWebsite, loadConfig, saveConfig } from '../src/settings.ts';
 import { installGM, manifest, reply, response } from './fixture.mjs';
 
@@ -20,6 +21,12 @@ beforeEach(() => {
   options = { timeout: 500, signal: controller.signal };
 });
 const fetchOne = () => fetchAlbum('example.com', '123', APP_VERSION, options);
+
+test('selection strips separators and leading zeroes without rounding long numbers', () => {
+  assert.equal(extractId('JM ００1-2·３号'), '123');
+  for (const text of ['no digits', '000', '18312341234', '9'.repeat(512), 'x'.repeat(1025) + '123'])
+    assert.equal(extractId(text), null);
+});
 
 test('normalize public DNS hosts, deduplicate and reject unsafe or malformed URLs', () => {
   assert.deepEqual(

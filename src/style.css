@@ -28,12 +28,16 @@
     position: absolute;
     background-color: #fff;
     padding: 10px;
-    margin-top: 10px;
     border: 1px solid #ddd;
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
     z-index: 999999999999;
-    display: none;
-    max-width: 25%;
+    display: grid;
+    width: max-content;
+    max-width: min(max(25%, 240px), calc(100vw - 42px));
+    max-height: calc(100vh - 42px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 10px;
     align-items: center;
 }
@@ -46,8 +50,23 @@
 }
 
 #jm-title-text {
-    display: none;
+    color: #2366d1;
+    text-decoration: none;
 }
+
+#jm-popup[data-state="loading"] #jm-title-text {
+    color: inherit;
+}
+
+#jm-popup[data-state="missing"] #jm-title-text,
+#jm-popup[data-state="failed"] #jm-title-text {
+    color: gray;
+}
+
+#jm-number-container { color: black; }
+#jm-popup[data-state="done"] #jm-number-container { color: green; }
+#jm-popup[data-state="missing"] #jm-number-container { color: orange; }
+#jm-popup[data-state="failed"] #jm-number-container { color: red; }
 
 #jm-number-container {
     max-width: 100%;
@@ -63,12 +82,13 @@
 }
 
 #jm-number-icon {
+    background-color: currentColor;
     width: 16px;
     height: 16px;
     margin-right: 5px;
 }
 
-#jm-copy {
+#jm-copy, #jm-retry {
     border: none;
     background-color: #fff;
     width: 32px;
@@ -91,20 +111,42 @@
     background-color: #e6e6e6;
 }
 
+#jm-retry {
+    color: dodgerblue;
+    font-size: 14px;
+    padding: 0;
+}
+
+#jm-copy:disabled #jm-copy-icon {
+    background-color: gray;
+}
+
 #jm-copy-icon {
+    background-color: dodgerblue;
     width: 16px;
     height: 16px;
     transition: opacity 0.25s;
 }
 
-.jm-copy-icon-hide {
-    opacity: 0;
+#jm-copy[data-feedback] #jm-copy-icon {
+    background-color: dodgerblue;
+    animation: jm-copy-fade 1.6s;
+}
+
+#jm-copy[data-feedback="failure"] #jm-copy-icon {
+    background-color: red;
+}
+
+@keyframes jm-copy-fade {
+    0%, 100% { opacity: 0; }
+    15%, 85% { opacity: 1; }
 }
 
 /* Styles for details section */
 #jm-details-container {
     grid-column: 1 / span 2; /* Span across both columns */
-    grid-row: 3; /* Place it in the third row */
+    grid-row: 3;
+    grid-template-columns: minmax(0, 1fr);
     display: grid; /* Changed to grid for internal layout */
     gap: 5px; /* Gap between detail rows */
     font-size: 12px;
@@ -129,7 +171,7 @@
 
 .jm-detail-value {
     color: #333;
-    /* jm-overflow is already defined, ensure it's applied where needed */
+    overflow-wrap: anywhere;
 }
 
 .jm-tags-container {
@@ -139,6 +181,8 @@
 }
 
 .jm-tag-item {
+    box-sizing: border-box;
+    max-width: 100%;
     vertical-align: middle;
     background: rgba(0,0,0,.07);
     color: #777;
