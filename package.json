@@ -9,6 +9,7 @@
     "dev": "vite",
     "build": "tsc && tsc -p tsconfig.node.json && vite build",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:live": "node --experimental-strip-types tests/live.mjs",
     "preview": "vite preview"
   },
   "devDependencies": {

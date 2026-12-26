@@ -10,6 +10,7 @@ import {
   newerVersion,
   normalizeApiSources,
 } from '../src/api.ts';
+import { normalizeConfig, normalizeWebsite, loadConfig, saveConfig } from '../src/settings.ts';
 import { installGM, manifest, reply, response } from './fixture.mjs';
 
 let requests, controller, options;
@@ -43,6 +44,58 @@ test('normalize public DNS hosts, deduplicate and reject unsafe or malformed URL
     ]),
     ['example.com', 'test.example.com:8443'],
   );
+  assert.equal(normalizeWebsite('https://EXAMPLE.com/base///'), 'https://example.com/base');
+  for (const url of [
+    'javascript:alert(1)',
+    'file:///test',
+    'https://name:pass@test.com',
+    'https://a.org?q=1',
+  ])
+    assert.equal(normalizeWebsite(url), '');
+});
+
+test('legacy defaults migrate to automatic mode, custom priorities survive', () => {
+  const config = normalizeConfig({
+    sources: [
+      'www.cdnaspa.club',
+      'www.cdnaspa.vip',
+      'www.cdnplaystation6.cc',
+      'www.cdnplaystation6.vip',
+    ],
+  });
+  assert.deepEqual(config.sources, []);
+  assert.equal(config.auto, true);
+  assert.deepEqual(normalizeConfig({ sources: ['api.example.com'] }).sources, ['api.example.com']);
+  assert.equal(normalizeConfig({ sources: [], auto: false }).auto, true);
+  assert.equal(normalizeConfig({ sources: ['api.example.com'], auto: false }).auto, false);
+  for (const timeout of [0, -1, 1e10, NaN, Infinity, '9999', 1000.2])
+    assert.equal(normalizeConfig({ timeout }).timeout, 5000);
+});
+
+test('storage failures and corrupt legacy JSON do not prevent startup', () => {
+  globalThis.location = { origin: 'https://sample.invalid' };
+  globalThis.localStorage = {
+    getItem() {
+      throw Error('blocked');
+    },
+  };
+  globalThis.GM_getValue = globalThis.GM_setValue = () => {
+    throw Error('blocked');
+  };
+  assert.deepEqual(loadConfig(), normalizeConfig());
+  assert.equal(saveConfig(normalizeConfig()), false);
+  globalThis.localStorage = { getItem: () => '{broken' };
+  assert.deepEqual(loadConfig(), normalizeConfig());
+});
+
+test('settings migrated once per origin', () => {
+  globalThis.location = { origin: 'https://sample.invalid' };
+  globalThis.localStorage = { getItem: () => '{"layout":"compact","timeout":3000}' };
+  assert.equal(loadConfig().layout, 'compact');
+  globalThis.localStorage.getItem = () => null;
+  assert.equal(loadConfig().timeout, 3000);
+  globalThis.location.origin = 'https://other.invalid';
+  assert.equal(loadConfig().timeout, 5000);
 });
 
 test('version comparison is numeric, rejects malformed or downgraded versions', () => {
