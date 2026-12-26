@@ -1,60 +1,138 @@
-<div id="rt18-config-dialog-overlay">
-  <div id="rt18-config-dialog">
-    <h2>18Comic 之路配置</h2>
-    <button id="rt18-config-close-btn" class="rt18-config-close-button">×</button>
-    <div class="rt18-config-section">
-      <h3>API 线路配置</h3>
-      <ul id="rt18-source-list"></ul>
-      <div class="rt18-add-source-container">
-        <input type="text" id="rt18-add-source-input" placeholder="输入新线路域名" />
-        <div id="rt18-add-source-btn">添加线路</div>
-      </div>
-      <div class="rt18-source-actions">
-        <button type="button" id="rt18-refresh-sources-btn" class="rt18-config-button">
-          刷新最新线路
+<dialog id="rt18-config-dialog" aria-labelledby="rt18-heading" lang="zh-CN">
+  <header class="rt18-config-header">
+    <h2 id="rt18-heading">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10" />
+        <circle cx="9" cy="6" r="2" />
+        <circle cx="15" cy="12" r="2" />
+        <circle cx="9" cy="18" r="2" />
+      </svg>
+      18Comic 之路配置
+    </h2>
+    <span id="rt18-save-status" role="status">更改自动保存</span>
+    <button type="button" aria-label="关闭配置" id="rt18-config-close-btn" title="关闭配置 (Esc)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
+    </button>
+  </header>
+  <div class="rt18-config-body">
+    <fieldset id="rt18-routes" aria-labelledby="rt18-routes-heading">
+      <div class="rt18-route-bar">
+        <h3 id="rt18-routes-heading">API 线路</h3>
+        <button type="button" id="rt18-refresh-sources-btn">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 4v6h-6M4 20v-6h6M20 10a8.2 8.2 0 0 0-15-2M4 14a8.2 8.2 0 0 0 15 2" />
+          </svg>
+          刷新线路
         </button>
-        <button type="button" id="rt18-test-sources-btn" class="rt18-config-button">
-          测试所有源
+        <button type="button" id="rt18-test-sources-btn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5" /></svg>
+          测试全部
         </button>
       </div>
-      <p class="rt18-config-description">
-        脚本运行时将按照配置的 API 线路顺序获取车牌对应信息，直到成功获取为止。
-      </p>
-    </div>
-    <div class="rt18-config-section">
-      <h3>API 请求超时配置</h3>
-      <input
-        type="number"
-        id="rt18-config-timeout-input"
-        class="rt18-config-input"
-        min="1000"
-        step="1000"
-      />
-      <p class="rt18-config-description">网络请求的超时时间，单位为毫秒。</p>
-    </div>
-    <div class="rt18-config-section">
-      <h3>JM 网站线路</h3>
-      <input
-        type="url"
-        id="rt18-config-jm-url-input"
-        class="rt18-config-input"
-        placeholder="例如: https://18comic.vip"
-      />
-      <p class="rt18-config-description">
-        用于拼接最终跳转的 18Comic / JM 网站地址。可访问
-        <a href="https://jmcomic-fb.vip" target="_blank" rel="noopener noreferrer"
-          >jmcomic-fb.vip</a
+      <p id="rt18-status" role="status">按列表顺序尝试，线路异常时自动切换。</p>
+      <ol id="rt18-source-list"></ol>
+      <template id="rt18-source-row">
+        <li>
+          <span class="rt18-source-text"></span>
+          <small></small>
+          <div class="rt18-source-controls">
+            <button type="button" title="上移">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
+            </button>
+            <button type="button" title="下移">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
+            <button type="button" title="删除" class="rt18-source-button-delete">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
+              </svg>
+            </button>
+          </div>
+        </li>
+      </template>
+      <form id="rt18-add-source">
+        <input
+          type="text"
+          aria-label="新线路域名"
+          autocomplete="off"
+          spellcheck="false"
+          required
+          id="rt18-add-source-input"
+          placeholder="输入 API 域名"
+        />
+        <button type="submit" id="rt18-add-source-btn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+          添加线路
+        </button>
+      </form>
+      <div id="rt18-auto-option">
+        <label
+          ><input
+            type="checkbox"
+            id="rt18-auto"
+            aria-describedby="rt18-auto-tip"
+          />自动补充线路</label
         >
-        获取最新线路。
-      </p>
-    </div>
-    <div class="rt18-config-section">
-      <h3>布局选择</h3>
-      <select id="rt18-config-layout-select" class="rt18-config-input">
-        <option value="details">详细布局（显示漫画详细信息）</option>
-        <option value="compact">紧凑布局（旧版布局，仅显示漫画名称）</option>
-      </select>
-      <p class="rt18-config-description">漫画浮窗窗口的布局样式。</p>
-    </div>
+        <span id="rt18-auto-help">
+          <button
+            type="button"
+            id="rt18-auto-info"
+            aria-label="自动补充线路说明"
+            aria-describedby="rt18-auto-tip"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 11v5m0-9v.4" />
+            </svg>
+          </button>
+          <span id="rt18-auto-tip" role="tooltip" hidden
+            >手动线路优先，自动线路作为备用。<br />添加或调整线路后，可改为只用手动线路。</span
+          >
+        </span>
+      </div>
+    </fieldset>
+    <section class="rt18-preferences" aria-labelledby="rt18-preferences-heading">
+      <h3 id="rt18-preferences-heading">常规设置</h3>
+      <div class="rt18-field">
+        <label for="rt18-config-timeout-input">请求超时</label>
+        <div class="rt18-timeout">
+          <input
+            type="number"
+            id="rt18-config-timeout-input"
+            min="1000"
+            max="30000"
+            step="1"
+            aria-describedby="rt18-timeout-help"
+          />
+          <span>毫秒</span>
+        </div>
+        <p id="rt18-timeout-help">单次请求可设为 1000 到 30000 毫秒。</p>
+      </div>
+      <div class="rt18-field">
+        <div class="rt18-website-label">
+          <label for="rt18-config-jm-url-input">JM 网站地址</label>
+          <a href="https://jmcomicgo.org" target="_blank" rel="noopener noreferrer"
+            >域名发布页
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11" /></svg>
+          </a>
+        </div>
+        <input
+          type="url"
+          id="rt18-config-jm-url-input"
+          placeholder="https://18comic.vip"
+          aria-describedby="rt18-website-help"
+          spellcheck="false"
+        />
+        <p id="rt18-website-help">点击浮窗标题时，在此网站打开详情页。</p>
+      </div>
+      <div class="rt18-field">
+        <label for="rt18-config-layout-select">浮窗布局</label>
+        <select id="rt18-config-layout-select" aria-describedby="rt18-layout-help">
+          <option value="details">详细布局</option>
+          <option value="compact">紧凑布局</option>
+        </select>
+        <p id="rt18-layout-help"></p>
+      </div>
+    </section>
   </div>
-</div>
+</dialog>

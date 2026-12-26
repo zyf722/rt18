@@ -1,37 +1,27 @@
-import './style.css';
+import styles from './style.css?inline';
+import configStyles from './config-style.css?inline';
+import uiHtml from './ui.html?raw';
 import loadingIcon from './icons/loading.svg';
 import failIcon from './icons/fail.svg';
 import successIcon from './icons/success.svg';
 import warningIcon from './icons/warning.svg';
 import doneIcon from './icons/done.svg';
 import copyIcon from './icons/copy.svg';
-import uiHtml from './ui.html?raw';
-
 import { GM_registerMenuCommand, GM_setClipboard } from '$';
+import { RequestError, type JMAlbum } from './api.ts';
+import { openConfigDialog } from './config.ts';
+import { loadConfig, normalizeConfig, saveConfig } from './settings.ts';
+import { Routes } from './routes.ts';
 
-import { JMFetchAlbumInfo } from './api';
-import {
-  openConfigDialog as _openConfigDialog,
-  resetConfig,
-  config,
-  isConfigDialogOpen,
-  resolveApiSources,
-} from './config';
-
-import type { JMAlbum } from './api';
-
-const openConfigDialog = () => {
-  const selection = window.getSelection();
-  selection?.removeAllRanges();
-  if (popupWindow.style.display !== 'none') {
-    popupWindow.style.display = 'none';
-  }
-  _openConfigDialog();
-};
-
-GM_registerMenuCommand('⚙ 打开配置菜单', openConfigDialog);
-GM_registerMenuCommand('⚠ 重置配置', resetConfig);
-void resolveApiSources();
+const config = loadConfig();
+const routes = new Routes();
+const host = document.createElement('div');
+const root = host.attachShadow({ mode: 'closed' });
+const style = document.createElement('style');
+style.textContent = styles + configStyles;
+root.innerHTML = uiHtml;
+root.append(style);
+document.documentElement.append(host);
 
 // UI
 const setSVGWithColor = (wrapper: HTMLDivElement, svgUrl: string, color: string) => {
@@ -40,19 +30,15 @@ const setSVGWithColor = (wrapper: HTMLDivElement, svgUrl: string, color: string)
   wrapper.style.webkitMask = `url("${svgUrl}") no-repeat center`; // For compatibility
 };
 
-const uiContainer = document.createElement('div');
-uiContainer.innerHTML = uiHtml;
-document.body.appendChild(uiContainer);
+const popupWindow = root.getElementById('jm-popup') as HTMLDivElement;
+const numberIcon = root.getElementById('jm-number-icon') as HTMLDivElement;
+const numberText = root.getElementById('jm-number') as HTMLDivElement;
+const titleText = root.getElementById('jm-title-text') as HTMLAnchorElement;
+const titleLoadingText = root.getElementById('jm-title-loading') as HTMLDivElement;
+const copyBtn = root.getElementById('jm-copy') as HTMLButtonElement;
+const copyBtnIcon = root.getElementById('jm-copy-icon') as HTMLDivElement;
 
-const popupWindow = document.getElementById('jm-popup') as HTMLDivElement;
-const numberIcon = document.getElementById('jm-number-icon') as HTMLDivElement;
-const numberText = document.getElementById('jm-number') as HTMLDivElement;
-const titleText = document.getElementById('jm-title-text') as HTMLAnchorElement;
-const titleLoadingText = document.getElementById('jm-title-loading') as HTMLDivElement;
-const copyBtn = document.getElementById('jm-copy') as HTMLButtonElement;
-const copyBtnIcon = document.getElementById('jm-copy-icon') as HTMLDivElement;
-
-const detailsContainer = document.getElementById('jm-details-container') as HTMLDivElement;
+const detailsContainer = root.getElementById('jm-details-container') as HTMLDivElement;
 
 setSVGWithColor(numberIcon, loadingIcon, 'black');
 
@@ -191,13 +177,38 @@ const copyToClipboard = async () => {
 };
 copyBtn.addEventListener('click', copyToClipboard);
 
+let closeConfig: (() => void) | undefined;
+let request: AbortController | undefined;
+
+function hide() {
+  request?.abort();
+  popupWindow.style.display = 'none';
+  disableCopyBtn(true);
+}
+
+function configure() {
+  if (closeConfig) return;
+  hide();
+  closeConfig = openConfigDialog(root, config, routes, () => {
+    closeConfig = undefined;
+  });
+}
+
+GM_registerMenuCommand('⚙ 打开配置菜单', configure);
+GM_registerMenuCommand('⚠ 重置配置', () => {
+  if (!confirm('重置当前站点的配置并清空自动线路缓存？')) return;
+  closeConfig?.();
+  hide();
+  routes.reset();
+  Object.assign(config, normalizeConfig());
+  if (!saveConfig(config)) alert('无法保存，重置仅在本页生效。');
+});
+
 const showPopup = async (event: MouseEvent | KeyboardEvent) => {
+  if (closeConfig || event.target === host) return;
+  hide();
   const selectedText = window.getSelection();
-  if (!event.target || !(event.target as HTMLElement).closest('#jm-popup')) {
-    popupWindow.style.display = 'none';
-    disableCopyBtn(true);
-  }
-  if (!isConfigDialogOpen && selectedText && selectedText.toString().trim() !== '') {
+  if (selectedText && selectedText.toString().trim() !== '') {
     const number = parseInt(selectedText.toString().replace(/\D/g, ''));
     if (popupWindow.style.display !== 'grid' && !Number.isNaN(number)) {
       if (selectedText.rangeCount === 0) return;
@@ -241,42 +252,24 @@ const showPopup = async (event: MouseEvent | KeyboardEvent) => {
       toggleLoading('loading');
       nbnhhshAdjust();
 
-      const configuredSources = await resolveApiSources();
-      if (!configuredSources || configuredSources.length === 0) {
-        toggleLoading('warning', '无可用线路，请先配置');
-        disableCopyBtn(true);
-        nbnhhshAdjust();
-        return;
-      }
-
-      let sourceIndex = 0;
-
-      const tryNextSource = () => {
-        if (sourceIndex >= configuredSources.length) {
-          toggleLoading('fail', '获取信息失败或未找到车牌');
-          disableCopyBtn(true);
-          nbnhhshAdjust();
-          return;
+      const controller = new AbortController();
+      request = controller;
+      const { signal } = controller;
+      try {
+        const albumData = await routes.lookup(String(number), config, signal);
+        if (signal.aborted) return;
+        if (albumData) {
+          toggleLoading('done', albumData, `${config.jmWebsiteUrl}/album/${albumData.id}`);
+          disableCopyBtn(false);
+        } else {
+          toggleLoading('warning', '未找到该编号');
         }
-
-        const currentSite = configuredSources[sourceIndex];
-        JMFetchAlbumInfo(
-          currentSite,
-          number,
-          (albumData) => {
-            if (!albumData || albumData.id === 0 || !albumData.name) {
-              sourceIndex++;
-              tryNextSource();
-              return;
-            }
-            toggleLoading('done', albumData, `${config.jmWebsiteUrl}/album/${albumData.id}`);
-            disableCopyBtn(false);
-            nbnhhshAdjust();
-          },
-          { timeout: config.timeout },
-        );
-      };
-      tryNextSource();
+      } catch (error) {
+        if (signal.aborted) return;
+        const timedOut = error instanceof RequestError && error.kind === 'timeout';
+        toggleLoading('fail', timedOut ? '查询超时' : '线路暂不可用');
+      }
+      nbnhhshAdjust();
     }
   }
 };

@@ -1,176 +1,436 @@
-#rt18-config-dialog-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 9999;
+#rt18-config-dialog::backdrop {
+  background: rgb(20 32 53 / 38%);
 }
 
 #rt18-config-dialog {
-  background-color: white;
-  padding: 20px;
+  --accent: #1c61ce;
+  --muted: #58687e;
+  --line: #dfe5ed;
+  --error: #b62e39;
+  --gutter: 26px;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  box-sizing: border-box;
+  width: 888px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
   border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  width: 500px;
-  max-width: 90%;
-  position: relative;
+  outline: none;
+  background: #fff;
+  box-shadow:
+    0 12px 48px rgb(15 29 51 / 18%),
+    0 2px 8px rgb(15 29 51 / 10%);
+  color: #19283e;
+  font:
+    14px/1.5 system-ui,
+    'Microsoft YaHei',
+    sans-serif;
 }
 
-.rt18-config-close-button {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  background: none;
-  border: none;
-  font-size: 1.5em;
+#rt18-config-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+:where(#rt18-config-dialog) :is(h2, h3, p) {
+  margin: 0;
+}
+#rt18-config-dialog h3 {
+  font-size: 16px;
+  line-height: 32px;
+}
+#rt18-config-dialog p,
+#rt18-save-status {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+:where(#rt18-config-dialog) svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:where(#rt18-config-dialog) :is(button, input, select) {
+  box-sizing: border-box;
+  color: inherit;
+  font: inherit;
+  border: 1px solid #c9d3e0;
+  border-radius: 4px;
+  background: white;
+}
+
+#rt18-config-dialog :is(button, select, input[type='checkbox']) {
   cursor: pointer;
 }
 
-.rt18-config-section {
-  margin-top: 10px;
-  margin-bottom: 10px;
+:where(#rt18-config-dialog) :is(input:not([type='checkbox']), select) {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
+}
+#rt18-config-dialog input::placeholder {
+  color: #748197;
+}
+
+:where(#rt18-config-dialog) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  color: #35465c;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+:where(#rt18-config-dialog) button:hover:enabled {
+  color: var(--accent);
+  border-color: #94b8ef;
+  background: #edf4ff;
+}
+
+#rt18-config-dialog :is(a, button, input, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+#rt18-config-dialog :disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.rt18-config-header,
+#rt18-heading,
+.rt18-route-bar,
+#rt18-add-source,
+#rt18-auto-option,
+#rt18-auto-option label,
+.rt18-source-controls,
+.rt18-website-label {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.rt18-config-header {
+  padding: 16px calc(var(--gutter) - 6px) 16px var(--gutter);
+  border-bottom: 1px solid var(--line);
+  gap: 16px;
+}
+
+#rt18-heading,
+#rt18-routes-heading {
+  margin-right: auto;
+}
+#rt18-heading {
+  font-size: 19px;
   gap: 10px;
+}
+#rt18-heading svg {
+  width: 23px;
+  height: 23px;
+  color: var(--accent);
+}
+#rt18-save-status {
+  font-size: 12px;
+}
+
+.rt18-config-header button,
+.rt18-source-controls button {
+  width: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+}
+#rt18-config-close-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.rt18-config-body {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+#rt18-routes,
+.rt18-preferences {
+  min-width: 0;
+  padding: 22px var(--gutter) 26px;
+  margin: 0;
+  border: 0;
+}
+
+#rt18-status {
+  margin: 6px 0 14px;
+}
+#rt18-config-dialog .failure {
+  color: var(--error);
 }
 
 #rt18-source-list {
+  counter-reset: rt18-order;
   list-style: none;
   padding: 0;
-  max-height: 200px;
-  overflow-y: auto;
-  border: 1px solid #ddd;
+  margin: 0 0 14px;
+  max-height: 300px;
+  overflow: auto;
+  border: 1px solid var(--line);
   border-radius: 4px;
+}
+#rt18-source-list:empty {
+  display: none;
 }
 
 #rt18-source-list li {
-  padding: 8px 12px;
-  border-bottom: 1px solid #eee;
-  display: flex;
-  justify-content: space-between;
+  counter-increment: rt18-order;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 0 10px;
   align-items: center;
+  min-height: 36px;
+  padding: 6px 8px 6px 14px;
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+#rt18-source-list li + li {
+  border-top: 1px solid #e9edf3;
+}
+#rt18-source-list li:is(:hover, :focus-within) {
+  background: #f7faff;
+}
+#rt18-source-list li::before {
+  content: counter(rt18-order, decimal-leading-zero);
+  color: #728097;
+  font-size: 12px;
 }
 
 .rt18-source-text {
-  flex-grow: 1;
-  margin-right: 10px;
+  overflow-wrap: anywhere;
 }
-
-/* Default color will be inherited, can be overridden */
-.rt18-source-text.success {
-  color: green;
-  font-weight: bold;
+#rt18-source-list small {
+  font:
+    12px/1.5 system-ui,
+    sans-serif;
 }
-
-.rt18-source-text.failure {
-  color: red;
-  font-weight: bold;
+#rt18-source-list .success {
+  color: #067448;
 }
-
 .rt18-source-controls {
-  display: flex;
-  align-items: center;
+  gap: 0;
 }
-
-.rt18-source-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.rt18-config-button {
-  padding: 4px 8px;
-  font-size: 0.9em;
-  cursor: pointer;
-  border: 1px solid #ccc;
-  border-radius: 3px;
-  background-color: #f0f0f0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  text-align: center;
-  color: inherit;
-}
-
-.rt18-config-button:hover:not(:disabled) {
-  background-color: #e0e0e0;
-}
-
-.rt18-config-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.rt18-source-button {
-  margin-left: 5px;
-}
-
-.rt18-source-button-delete {
-  background-color: #f8d7da;
-  color: #721c24;
-  border-color: #f5c6cb;
-}
-
-.rt18-source-button-delete:hover {
-  background-color: #f1b0b7;
-}
-
-.rt18-button-disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  background-color: #e9ecef;
-}
-
-.rt18-button-disabled:hover {
-  background-color: #e9ecef;
-}
-
-.rt18-add-source-container {
-  display: flex;
-  margin-top: 10px;
-}
-
-#rt18-add-source-input {
-  flex-grow: 1;
-  padding: 8px;
-  border: 1px solid #ccc;
-  border-radius: 4px 0 0 4px;
+#rt18-source-list .rt18-source-button-delete:hover:enabled {
+  color: var(--error);
+  background: #fff0f0;
 }
 
 #rt18-add-source-btn {
-  padding: 8px 15px;
-  border: 1px solid #ccc;
-  border-left: none;
-  background-color: #007bff;
+  height: 38px;
+  padding: 0 14px;
   color: white;
-  cursor: pointer;
-  border-radius: 0 4px 4px 0;
+  border: none;
+  background: var(--accent);
+  font-size: 14px;
+}
+#rt18-add-source-btn:hover:enabled {
+  background: #154da7;
+}
 
+#rt18-auto-option {
+  position: relative;
+  gap: 2px;
+  margin-top: 14px;
+}
+#rt18-auto {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+#rt18-config-dialog #rt18-auto:disabled {
+  opacity: 1;
+}
+
+#rt18-auto-help {
+  display: flex;
+}
+#rt18-auto-info {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+#rt18-auto-info:hover,
+#rt18-auto-info:focus-visible {
+  color: var(--accent);
+}
+#rt18-auto-tip {
+  position: absolute;
+  z-index: 1;
+  bottom: 100%;
+  left: 0;
+  box-sizing: border-box;
+  width: min(100%, 300px);
+  padding: 8px 12px;
+  background: #23334b;
+  color: #fff;
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+#rt18-auto-tip.below {
+  bottom: auto;
+  top: 100%;
+}
+
+.rt18-preferences {
+  background: #f7f9fc;
+  border-left: 1px solid var(--line);
+}
+
+.rt18-field {
+  display: grid;
+  gap: 6px;
+  margin-top: 20px;
+}
+.rt18-field label {
+  font-weight: 600;
+}
+.rt18-timeout {
+  position: relative;
+}
+#rt18-config-timeout-input {
+  padding-right: 55px;
+}
+.rt18-timeout span {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.rt18-website-label {
+  justify-content: space-between;
+}
+.rt18-website-label a {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 2px;
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 13px;
+}
+.rt18-website-label a:hover {
+  text-decoration: underline;
+}
+.rt18-website-label a svg {
+  width: 14px;
+  height: 14px;
 }
 
-#rt18-add-source-btn:hover {
-  background-color: #0056b3;
+@media (max-width: 760px) {
+  #rt18-config-dialog {
+    width: 548px;
+    --gutter: 18px;
+  }
+  .rt18-config-body {
+    display: block;
+  }
+  .rt18-preferences {
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+  #rt18-source-list {
+    max-height: none;
+  }
+  #rt18-routes,
+  .rt18-preferences {
+    padding-block: 16px 20px;
+  }
 }
 
-.rt18-config-input {
-  width: 100%;
-  padding: 8px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  box-sizing: border-box;
+@media (max-width: 480px) {
+  #rt18-config-dialog {
+    --gutter: 14px;
+    max-width: calc(100vw - 16px);
+  }
+  #rt18-heading {
+    font-size: 16px;
+    gap: 6px;
+  }
+  #rt18-heading svg {
+    width: 19px;
+    height: 19px;
+  }
+  .rt18-config-header {
+    gap: 6px;
+    padding-block: 10px;
+  }
+  .rt18-route-bar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .rt18-route-bar button {
+    padding: 0 7px;
+    gap: 4px;
+  }
+  #rt18-source-list li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    min-height: 34px;
+    padding-block: 4px;
+    padding-inline: 8px 4px;
+    column-gap: 6px;
+    font-size: 13px;
+  }
+  #rt18-source-list li::before,
+  .rt18-source-controls {
+    grid-row: 1/3;
+  }
+  #rt18-source-list small {
+    grid-column: 2;
+  }
+  .rt18-source-controls {
+    grid-column: 3;
+  }
 }
 
-.rt18-config-description {
-  font-size: 0.9em;
-  color: #666;
-  margin-top: 0;
+@media (max-width: 350px) {
+  .rt18-route-bar svg,
+  #rt18-source-list li::before {
+    display: none;
+  }
+  .rt18-config-header {
+    flex-wrap: wrap;
+  }
+  #rt18-add-source-btn {
+    padding: 0 8px;
+  }
+  #rt18-source-list li {
+    grid-template-columns: 0 minmax(0, 1fr) auto;
+  }
+  .rt18-source-text {
+    grid-column: 2;
+  }
 }
