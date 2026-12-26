@@ -7,6 +7,9 @@ import successIcon from './icons/success.svg';
 import warningIcon from './icons/warning.svg';
 import doneIcon from './icons/done.svg';
 import copyIcon from './icons/copy.svg';
+import viewIcon from './icons/view.svg';
+import likeIcon from './icons/like.svg';
+import commentIcon from './icons/comment.svg';
 import { GM_registerMenuCommand, GM_setClipboard } from '$';
 import { RequestError, type JMAlbum } from './api.ts';
 import { openConfigDialog } from './config.ts';
@@ -80,6 +83,18 @@ function setIcon(element: HTMLElement, image: string) {
   element.style.webkitMask = mask;
 }
 
+function searchLink(text: string, field: 'author' | 'tags') {
+  const url = new URL(`${config.jmWebsiteUrl}/search/photos`);
+  url.searchParams.set('main_tag', field === 'author' ? '2' : '3');
+  url.searchParams.set('search_query', text);
+  const link = document.createElement('a');
+  link.href = url.href;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.title = `搜索${field === 'author' ? '作者' : '标签'}「${text}」`;
+  return link;
+}
+
 function renderDetails(album: JMAlbum) {
   const row = (label: string) => {
     const line = document.createElement('div');
@@ -93,26 +108,35 @@ function renderDetails(album: JMAlbum) {
     details.append(line);
     return item;
   };
-  const tags = (label: string, values: string[]) => {
+  const tags = (label: string, values: string[], field?: 'author' | 'tags') => {
     if (!values.length) return;
     const item = row(label);
     item.classList.add('jm-tags-container');
     for (const value of values) {
-      const entry = document.createElement('span');
+      const entry = field ? searchLink(value, field) : document.createElement('span');
       entry.className = 'jm-tag-item';
       entry.textContent = value;
       item.append(entry);
     }
   };
-  tags('作者', album.author);
-  tags('标签', album.tags);
+  tags('作者', album.author, 'author');
+  tags('标签', album.tags, 'tags');
   tags('系列', album.works);
   tags('角色', album.actors);
 
-  row('统计').textContent =
-    `浏览: ${album.total_views || 0} / 喜欢: ${album.likes || 0} / 评论: ${
-      album.comment_total || 0
-    }`;
+  const stats = row('统计');
+  stats.classList.add('jm-stats');
+  const stat = (label: string, value: string, image: string) => {
+    const entry = document.createElement('span');
+    const symbol = document.createElement('span');
+    symbol.setAttribute('aria-hidden', 'true');
+    setIcon(symbol, image);
+    entry.append(symbol, `${label}: ${value || 0}`);
+    stats.append(entry);
+  };
+  stat('浏览', album.total_views, viewIcon);
+  stat('喜欢', album.likes, likeIcon);
+  stat('评论', album.comment_total, commentIcon);
   const date = new Date(Number(album.addtime) * 1000);
   if (date.getTime() > 0) row('上传于').textContent = date.toLocaleString();
   details.hidden = false;

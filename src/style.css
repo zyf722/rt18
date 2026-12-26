@@ -195,3 +195,32 @@
     letter-spacing: -0.6px;
     bottom: 0;
 }
+
+a.jm-tag-item {
+    color: #2366d1;
+    text-decoration: none;
+}
+
+a.jm-tag-item:is(:hover, :focus-visible) {
+    text-decoration: underline;
+}
+
+.jm-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 10px;
+}
+
+.jm-stats > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    max-width: 100%;
+}
+
+.jm-stats [aria-hidden] {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    background-color: currentColor;
+}
